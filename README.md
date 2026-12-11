@@ -33,7 +33,7 @@ git = "https://github.com/briar-systems/mach-gltf"
 version = "^0.9.0"
 ```
 
-Requires Mach 7.
+Requires Mach 8.
 
 ## Scope
 
