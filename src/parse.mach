@@ -178,7 +178,7 @@ fun number(c: *Cursor, v: *Value) f32 {
 
 # a required object member
 fun need_object(c: *Cursor, obj: *Value, key: str) opt[*Value] {
-    val m: opt[*Value] = value_find(obj, key);
+    val m: opt[*Value] = value_find(obj, key, str_len(key));
     if (sel m.none) {
         missing(c);
         ret m;
@@ -192,7 +192,7 @@ fun need_object(c: *Cursor, obj: *Value, key: str) opt[*Value] {
 
 # an optional object member, none when absent
 fun get_object(c: *Cursor, obj: *Value, key: str) opt[*Value] {
-    val m: opt[*Value] = value_find(obj, key);
+    val m: opt[*Value] = value_find(obj, key, str_len(key));
     if (sel m.none) { ret m; }
     if (!value_is_object(m.some)) {
         invalid(c);
@@ -203,7 +203,7 @@ fun get_object(c: *Cursor, obj: *Value, key: str) opt[*Value] {
 
 # a required non-negative integer member
 fun need_usize(c: *Cursor, obj: *Value, key: str) usize {
-    val m: opt[*Value] = value_find(obj, key);
+    val m: opt[*Value] = value_find(obj, key, str_len(key));
     if (sel m.none) {
         missing(c);
         ret 0;
@@ -213,28 +213,28 @@ fun need_usize(c: *Cursor, obj: *Value, key: str) usize {
 
 # an optional non-negative integer member, dflt when absent
 fun get_usize(c: *Cursor, obj: *Value, key: str, dflt: usize) usize {
-    val m: opt[*Value] = value_find(obj, key);
+    val m: opt[*Value] = value_find(obj, key, str_len(key));
     if (sel m.none) { ret dflt; }
     ret integer(c, m.some);
 }
 
 # an optional index or code member, none when absent
 fun opt_usize(c: *Cursor, obj: *Value, key: str) opt[usize] {
-    val m: opt[*Value] = value_find(obj, key);
+    val m: opt[*Value] = value_find(obj, key, str_len(key));
     if (sel m.none) { ret opt[usize].none{}; }
     ret opt[usize].some{integer(c, m.some)};
 }
 
 # an optional number member, dflt when absent
 fun get_f32(c: *Cursor, obj: *Value, key: str, dflt: f32) f32 {
-    val m: opt[*Value] = value_find(obj, key);
+    val m: opt[*Value] = value_find(obj, key, str_len(key));
     if (sel m.none) { ret dflt; }
     ret number(c, m.some);
 }
 
 # an optional boolean member, dflt when absent
 fun get_bool(c: *Cursor, obj: *Value, key: str, dflt: bool) bool {
-    val m: opt[*Value] = value_find(obj, key);
+    val m: opt[*Value] = value_find(obj, key, str_len(key));
     if (sel m.none) { ret dflt; }
     if (!value_is_bool(m.some)) {
         invalid(c);
@@ -249,7 +249,7 @@ fun get_bool(c: *Cursor, obj: *Value, key: str, dflt: bool) bool {
 # ---
 # ret: whether the member was present
 fun get_floats(c: *Cursor, obj: *Value, key: str, out: *f32, n: usize) bool {
-    val m: opt[*Value] = value_find(obj, key);
+    val m: opt[*Value] = value_find(obj, key, str_len(key));
     if (sel m.none) { ret false; }
     val arr: *Value = m.some;
     if (!value_is_array(arr) || value_count(arr) != n) {
@@ -268,7 +268,7 @@ fun get_floats(c: *Cursor, obj: *Value, key: str, out: *f32, n: usize) bool {
 
 # an optional array member of 1 to cap numbers, copied into out
 fun get_bounds(c: *Cursor, obj: *Value, key: str, out: *f32, cap: usize) opt[usize] {
-    val m: opt[*Value] = value_find(obj, key);
+    val m: opt[*Value] = value_find(obj, key, str_len(key));
     if (sel m.none) { ret opt[usize].none{}; }
     val arr: *Value = m.some;
     if (!value_is_array(arr)) {
@@ -313,7 +313,7 @@ fun decode(c: *Cursor, v: *Value) str {
 
 # an optional string member as an owned copy, an owned empty string when absent
 fun get_str(c: *Cursor, obj: *Value, key: str) str {
-    val m: opt[*Value] = value_find(obj, key);
+    val m: opt[*Value] = value_find(obj, key, str_len(key));
     if (sel m.none) {
         val r: res[str, allo.Error] = text.str_dup(c.alloc, "");
         if (sel r.err) {
@@ -327,7 +327,7 @@ fun get_str(c: *Cursor, obj: *Value, key: str) str {
 
 # a required string member as an owned copy
 fun need_str(c: *Cursor, obj: *Value, key: str) str {
-    val m: opt[*Value] = value_find(obj, key);
+    val m: opt[*Value] = value_find(obj, key, str_len(key));
     if (sel m.none) {
         missing(c);
         ret "";
@@ -345,7 +345,7 @@ val WORD_CAP: usize = 16;
 # ret: whether the member was present
 fun get_word(c: *Cursor, obj: *Value, key: str, buf: *u8) bool {
     buf[0] = 0;
-    val m: opt[*Value] = value_find(obj, key);
+    val m: opt[*Value] = value_find(obj, key, str_len(key));
     if (sel m.none) { ret false; }
     if (!value_is_string(m.some)) {
         invalid(c);
@@ -387,7 +387,7 @@ fun elements[T](c: *Cursor, arr: *Value, parse: fun(*Cursor, *Value) T) slice.Sl
 
 # an optional array member read by parse, empty when absent
 fun get_list[T](c: *Cursor, obj: *Value, key: str, parse: fun(*Cursor, *Value) T) slice.Slice[T] {
-    val m: opt[*Value] = value_find(obj, key);
+    val m: opt[*Value] = value_find(obj, key, str_len(key));
     if (sel m.none) { ret slice.make[T](nil, 0); }
     if (!value_is_array(m.some)) {
         invalid(c);
@@ -398,7 +398,7 @@ fun get_list[T](c: *Cursor, obj: *Value, key: str, parse: fun(*Cursor, *Value) T
 
 # a required array member read by parse
 fun need_list[T](c: *Cursor, obj: *Value, key: str, parse: fun(*Cursor, *Value) T) slice.Slice[T] {
-    val m: opt[*Value] = value_find(obj, key);
+    val m: opt[*Value] = value_find(obj, key, str_len(key));
     if (sel m.none) {
         missing(c);
         ret slice.make[T](nil, 0);
@@ -620,7 +620,7 @@ fun parse_primitive(c: *Cursor, e: *Value) doc.Primitive {
         invalid(c);
         ret p;
     }
-    val attrs: opt[*Value] = value_find(e, "attributes");
+    val attrs: opt[*Value] = value_find(e, "attributes", 10);
     if (sel attrs.some) {
         p.attributes = parse_attributes(c, attrs.some);
     }
@@ -906,7 +906,7 @@ fun at_animation(i: usize) Site {
 # parse: reads one element
 # ret:   the elements, empty when the member is absent, or the first defect
 fun section[T](root: *Value, key: str, alloc: *allo.Allocator, site: fun(usize) Site, parse: fun(*Cursor, *Value) T) res[slice.Slice[T], DocumentError] {
-    val m: opt[*Value] = value_find(root, key);
+    val m: opt[*Value] = value_find(root, key, str_len(key));
     if (sel m.none) { ret res[slice.Slice[T], DocumentError].ok{slice.make[T](nil, 0)}; }
     val arr: *Value = m.some;
     if (!value_is_array(arr)) { ret res[slice.Slice[T], DocumentError].err{DocumentError.invalid{Site.root{}}}; }
