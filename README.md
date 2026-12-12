@@ -30,7 +30,7 @@ That writes this stanza to `mach.toml`:
 ```toml
 [dep.gltf]
 git = "https://github.com/briar-systems/mach-gltf"
-version = "^0.9.0"
+version = "^0.10.0"
 ```
 
 Requires Mach 8.

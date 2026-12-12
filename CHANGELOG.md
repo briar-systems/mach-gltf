@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-12
+
+### Changed
+- **Breaking:** mach-json moves to `^0.2.0` (#63). `DocumentError.json` carries mach-json 0.2.0's `JsonError`, so a consumer with its own mach-json dependency must move to 0.2.0 too. The document reader passes each key's length to `value_find`.
+
 ## [0.9.1] - 2026-12-11
 
 ### Changed
