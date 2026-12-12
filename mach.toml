@@ -58,5 +58,5 @@ pin = "2f7223e7c4b5ad71385fc4a26095371c84450762"
 
 [dep.json]
 git = "https://github.com/briar-systems/mach-json"
-version = "^0.1.0"
-pin = "e5eb16f20c81782249bb0e8567a07d3d31a3b069"
+version = "^0.2.0"
+pin = "86c354ddd1399e4aa27b6525c61a42b05041105f"
