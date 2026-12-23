@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-22
+
+### Changed
+
+- **Breaking:** the std dependency moves to `^11.0.0`, so a project that also depends on std moves with it. Building needs mach 8.23.0 or later.
+- `DocumentError.json` and `DocumentError.alloc` hold the error types of json 0.5 and std 11.
+- `parse_document` releases the JSON tree before it returns, where it left it in the allocator it was given.
+- json `^0.5.0` is required.
+
 ## [0.10.0] - 2026-12-12
 
 ### Changed
