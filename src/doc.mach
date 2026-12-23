@@ -11,8 +11,8 @@
 # allocator passed to `gltf.parse.parse_document`, and nothing points into the
 # source JSON. a caller may therefore free or reuse the JSON bytes the moment
 # parsing returns. the lifetime discipline is the allocator's: an arena freed
-# wholesale, matching std.data.json's own Value tree, so there is no per-field
-# teardown to call and no order to get wrong.
+# wholesale, so there is no per-field teardown to call and no order to get
+# wrong.
 #
 # strings are plain null-terminated `str`, so any std string function applies
 # directly. an absent or empty member is an owned empty string rather than nil,
