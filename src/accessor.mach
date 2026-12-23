@@ -73,13 +73,13 @@ pub rec Plan {
 # accessor_index: index of the accessor to resolve
 # ret:            a validated Plan, or the first reference or bound that fails
 pub fun plan(d: *doc.Document, buffer: *u8, buffer_len: usize, accessor_index: usize) res[Plan, PlanError] {
-    val ar: opt[*doc.Accessor] = slice.get[doc.Accessor](d.accessors, accessor_index);
+    val ar: opt[*doc.Accessor] = slice.get[doc.Accessor](?d.accessors, accessor_index);
     if (sel ar.none) { ret res[Plan, PlanError].err{PlanError.accessor{accessor_index}}; }
     val a: *doc.Accessor = ar.some;
 
     if (sel a.buffer_view.none) { ret res[Plan, PlanError].err{PlanError.unbacked{}}; }
     val bvi: usize                = a.buffer_view.some;
-    val bvr: opt[*doc.BufferView] = slice.get[doc.BufferView](d.buffer_views, bvi);
+    val bvr: opt[*doc.BufferView] = slice.get[doc.BufferView](?d.buffer_views, bvi);
     if (sel bvr.none) { ret res[Plan, PlanError].err{PlanError.buffer_view{bvi}}; }
     val bv: *doc.BufferView = bvr.some;
 

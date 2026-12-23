@@ -4,9 +4,9 @@
 # decoded (JSON escapes resolved) into owned null-terminated `str` from the
 # caller's allocator, and so is every array. nothing in the result points into
 # the JSON bytes, so the caller may free or reuse them as soon as parsing
-# returns. an arena freed wholesale is the intended lifetime discipline,
-# matching mach-json's own Value tree: a parse that fails part way leaves
-# what it allocated to that arena.
+# returns. the Value tree is released before then. an arena freed wholesale is
+# the intended lifetime discipline for the document: a parse that fails part
+# way leaves what it allocated to that arena.
 #
 # the parser holds the input to the specification's shapes. a required member
 # that is absent is `missing`, and a member of the wrong JSON type, a negative
@@ -21,7 +21,10 @@ use gltf.glb;
 use json.decode.value_string_decode;
 use json.error.JsonError;
 use json.parse.parse;
+use JsonDocument: json.value.Document;
 use json.value.Value;
+use json_dnit: json.value.dnit;
+use json.value.document_root;
 use json.value.value_bool;
 use json.value.value_count;
 use json.value.value_find;
@@ -963,75 +966,79 @@ fun parse_asset(root: *Value, alloc: *allo.Allocator) res[doc.Asset, DocumentErr
 
 # parse a glTF JSON document into a Document
 #
-# the JSON value tree and every string and array of the document are allocated
-# from alloc; nothing in the result borrows json_bytes.
+# every string and array of the document is allocated from alloc, as is the
+# JSON value tree, which is released before returning. nothing in the result
+# borrows json_bytes.
 # ---
 # json_bytes: the glTF JSON text
 # len:        length of json_bytes in bytes
 # alloc:      allocator for the document and the JSON value tree
 # ret:        the parsed document, or the first defect found
 pub fun parse_document(json_bytes: *u8, len: usize, alloc: *allo.Allocator) res[doc.Document, DocumentError] {
-    val jr: res[Value, JsonError] = parse(json_bytes, len, alloc);
+    val jr: res[JsonDocument, JsonError] = parse(json_bytes, len, alloc);
     if (sel jr.err) { ret res[doc.Document, DocumentError].err{DocumentError.json{jr.err}}; }
-    var root: Value = jr.ok;
-    if (!value_is_object(?root)) { ret res[doc.Document, DocumentError].err{DocumentError.invalid{Site.root{}}}; }
+    # the tree is scratch, since the model copies every string it keeps
+    var tree: JsonDocument = jr.ok;
+    fin { json_dnit(?tree); }
+    val root: *Value = document_root(?tree);
+    if (!value_is_object(root)) { ret res[doc.Document, DocumentError].err{DocumentError.invalid{Site.root{}}}; }
 
     var d:   doc.Document;
-    val asr: res[doc.Asset, DocumentError] = parse_asset(?root, alloc);
+    val asr: res[doc.Asset, DocumentError] = parse_asset(root, alloc);
     if (sel asr.err) { ret res[doc.Document, DocumentError].err{asr.err}; }
     d.asset = asr.ok;
 
     var rc: Cursor;
     rc.alloc = alloc;
     rc.site  = Site.root{};
-    d.scene  = opt_usize(?rc, ?root, "scene");
+    d.scene  = opt_usize(?rc, root, "scene");
     if (sel rc.fault.some) { ret res[doc.Document, DocumentError].err{rc.fault.some}; }
 
-    val buffers: res[slice.Slice[doc.Buffer], DocumentError] = section[doc.Buffer](?root, "buffers", alloc, at_buffer, parse_buffer);
+    val buffers: res[slice.Slice[doc.Buffer], DocumentError] = section[doc.Buffer](root, "buffers", alloc, at_buffer, parse_buffer);
     if (sel buffers.err) { ret res[doc.Document, DocumentError].err{buffers.err}; }
     d.buffers = buffers.ok;
 
-    val views: res[slice.Slice[doc.BufferView], DocumentError] = section[doc.BufferView](?root, "bufferViews", alloc, at_buffer_view, parse_buffer_view);
+    val views: res[slice.Slice[doc.BufferView], DocumentError] = section[doc.BufferView](root, "bufferViews", alloc, at_buffer_view, parse_buffer_view);
     if (sel views.err) { ret res[doc.Document, DocumentError].err{views.err}; }
     d.buffer_views = views.ok;
 
-    val accessors: res[slice.Slice[doc.Accessor], DocumentError] = section[doc.Accessor](?root, "accessors", alloc, at_accessor, parse_accessor);
+    val accessors: res[slice.Slice[doc.Accessor], DocumentError] = section[doc.Accessor](root, "accessors", alloc, at_accessor, parse_accessor);
     if (sel accessors.err) { ret res[doc.Document, DocumentError].err{accessors.err}; }
     d.accessors = accessors.ok;
 
-    val meshes: res[slice.Slice[doc.Mesh], DocumentError] = section[doc.Mesh](?root, "meshes", alloc, at_mesh, parse_mesh);
+    val meshes: res[slice.Slice[doc.Mesh], DocumentError] = section[doc.Mesh](root, "meshes", alloc, at_mesh, parse_mesh);
     if (sel meshes.err) { ret res[doc.Document, DocumentError].err{meshes.err}; }
     d.meshes = meshes.ok;
 
-    val nodes: res[slice.Slice[doc.Node], DocumentError] = section[doc.Node](?root, "nodes", alloc, at_node, parse_node);
+    val nodes: res[slice.Slice[doc.Node], DocumentError] = section[doc.Node](root, "nodes", alloc, at_node, parse_node);
     if (sel nodes.err) { ret res[doc.Document, DocumentError].err{nodes.err}; }
     d.nodes = nodes.ok;
 
-    val scenes: res[slice.Slice[doc.Scene], DocumentError] = section[doc.Scene](?root, "scenes", alloc, at_scene, parse_scene);
+    val scenes: res[slice.Slice[doc.Scene], DocumentError] = section[doc.Scene](root, "scenes", alloc, at_scene, parse_scene);
     if (sel scenes.err) { ret res[doc.Document, DocumentError].err{scenes.err}; }
     d.scenes = scenes.ok;
 
-    val materials: res[slice.Slice[doc.Material], DocumentError] = section[doc.Material](?root, "materials", alloc, at_material, parse_material);
+    val materials: res[slice.Slice[doc.Material], DocumentError] = section[doc.Material](root, "materials", alloc, at_material, parse_material);
     if (sel materials.err) { ret res[doc.Document, DocumentError].err{materials.err}; }
     d.materials = materials.ok;
 
-    val textures: res[slice.Slice[doc.Texture], DocumentError] = section[doc.Texture](?root, "textures", alloc, at_texture, parse_texture);
+    val textures: res[slice.Slice[doc.Texture], DocumentError] = section[doc.Texture](root, "textures", alloc, at_texture, parse_texture);
     if (sel textures.err) { ret res[doc.Document, DocumentError].err{textures.err}; }
     d.textures = textures.ok;
 
-    val images: res[slice.Slice[doc.Image], DocumentError] = section[doc.Image](?root, "images", alloc, at_image, parse_image);
+    val images: res[slice.Slice[doc.Image], DocumentError] = section[doc.Image](root, "images", alloc, at_image, parse_image);
     if (sel images.err) { ret res[doc.Document, DocumentError].err{images.err}; }
     d.images = images.ok;
 
-    val samplers: res[slice.Slice[doc.Sampler], DocumentError] = section[doc.Sampler](?root, "samplers", alloc, at_sampler, parse_sampler);
+    val samplers: res[slice.Slice[doc.Sampler], DocumentError] = section[doc.Sampler](root, "samplers", alloc, at_sampler, parse_sampler);
     if (sel samplers.err) { ret res[doc.Document, DocumentError].err{samplers.err}; }
     d.samplers = samplers.ok;
 
-    val skins: res[slice.Slice[doc.Skin], DocumentError] = section[doc.Skin](?root, "skins", alloc, at_skin, parse_skin);
+    val skins: res[slice.Slice[doc.Skin], DocumentError] = section[doc.Skin](root, "skins", alloc, at_skin, parse_skin);
     if (sel skins.err) { ret res[doc.Document, DocumentError].err{skins.err}; }
     d.skins = skins.ok;
 
-    val animations: res[slice.Slice[doc.Animation], DocumentError] = section[doc.Animation](?root, "animations", alloc, at_animation, parse_animation);
+    val animations: res[slice.Slice[doc.Animation], DocumentError] = section[doc.Animation](root, "animations", alloc, at_animation, parse_animation);
     if (sel animations.err) { ret res[doc.Document, DocumentError].err{animations.err}; }
     d.animations = animations.ok;
 
